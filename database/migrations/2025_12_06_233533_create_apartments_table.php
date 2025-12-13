@@ -20,7 +20,7 @@ return new class extends Migration {
             $table->decimal('monthly_rent', 10, 2);
             $table->date('available_from')->nullable(); // بداية التوفر
             $table->date('available_to')->nullable();
-            $table->enum('status', ['available', 'rented', 'pending'])->default('pending');
+            $table->enum('status', ['available', 'rented']);
             $table->timestamps();
         });
     }

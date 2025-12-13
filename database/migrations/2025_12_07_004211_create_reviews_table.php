@@ -37,7 +37,7 @@ return new class extends Migration {
 
             // حالة التقييم
             $table->enum('status', ['pending', 'published', 'rejected'])
-                ->default('pending');
+                ->default('published');
 
             $table->timestamps();
             $table->softDeletes(); // للحذف الناعم
