@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\ApartmentController;
 use App\Http\Controllers\Api\AuthApiController;
 Route::prefix('auth')->group(function () {
     Route::post('signup', [AuthApiController::class, 'signup']);
@@ -9,5 +10,19 @@ Route::prefix('auth')->group(function () {
         Route::get('me', [AuthApiController::class, 'me']);
         Route::post('logout', [AuthApiController::class, 'logout']);
     });
+});
+Route::prefix('apartment')->group(function () {
+    Route::middleware('auth:api')->group(function () {
+        Route::post('create', [ApartmentController::class, 'create']);
+        Route::delete('remove/{id}', [ApartmentController::class, 'remove']);
+        Route::put('edit/{id}', [ApartmentController::class, 'edit']);
+        Route::get('showall/{id}', [ApartmentController::class, 'index']);
+        Route::get('show', [ApartmentController::class, 'show']);
+        Route::get('filter', [ApartmentController::class, 'filtering']);
+        //zena or Essam please use this http://127.0.0.1:8000/api/apartment/filter in post man
+//to get filtering function and add your parameters in params 
+
+    });
+
 
 });
