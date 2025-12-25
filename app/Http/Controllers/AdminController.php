@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\WebLoginRequest;
+use App\Models\Role;
 use App\Models\User;
 use Auth;
 use Illuminate\Http\Request;
@@ -17,16 +18,32 @@ class AdminController extends Controller
     public function login(WebLoginRequest $request)
     {
         $credentials = $request->only('phone', 'password');
+
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
 
-            return redirect()->route('admin.index');
+            $user = Auth::user();
+
+            $isAdmin = Role::where('user_id', $user->id)
+                ->where('role', 'admin')
+                ->exists();
+
+            if ($isAdmin) {
+                return redirect()->route('admin.index');
+            }
+
+            Auth::logout();
+            return back()->withErrors([
+                'role' => 'You are not authorized to access admin panel.'
+            ])->withInput();
         }
 
         return back()->withErrors([
-            'email' => 'The provided credentials do not match in our records.'
+            'phone' => 'The provided credentials do not match our records.'
         ])->withInput();
     }
+
+
     public function logout()
     {
         Auth::logout();

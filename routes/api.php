@@ -16,8 +16,9 @@ Route::prefix('apartment')->group(function () {
         Route::post('create', [ApartmentController::class, 'create']);
         Route::delete('remove/{id}', [ApartmentController::class, 'remove']);
         Route::put('edit/{id}', [ApartmentController::class, 'edit']);
-        Route::get('showall/{id}', [ApartmentController::class, 'index']);
-        Route::get('show', [ApartmentController::class, 'show']);
+        Route::get('showall', [ApartmentController::class, 'index']);
+        Route::get('show/{id}', [ApartmentController::class, 'show']);
+        Route::get('myApartments', [ApartmentController::class, 'myApartments']);
         Route::get('filter', [ApartmentController::class, 'filtering']);
         //zena or Essam please use this http://127.0.0.1:8000/api/apartment/filter in post man
 //to get filtering function and add your parameters in params 

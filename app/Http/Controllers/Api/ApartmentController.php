@@ -3,38 +3,65 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApartmentRequest;
 use App\Models\Apartment;
+use App\Models\Role;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+
 class ApartmentController extends Controller
 {
+
     public function create(ApartmentRequest $request)
     {
-        //this function must be make sure that the user can add Appartment in the system
-        //only create Apartment with its field
+        return DB::transaction(function () use ($request) {
+            $ApartmentImagePath = null;
+            if ($request->hasFile('image')) {
+                $ApartmentImagePath = $request->file('image')->store('apartments/image', 'public');
+            }
 
-        $ApartmentImagePath = null;
-        if ($request->hasFile('image')) {
-            $ApartmentImagePath = $request->file('image')->store('apartments/image', 'public');
+            $apartment = new Apartment();
+            $apartment->governorate = $request->input('governorate');
+            $apartment->city = $request->input('city');
+            $apartment->area = $request->input('area');
+            $apartment->image = $ApartmentImagePath ?? null;
+            $apartment->monthly_rent = $request->input('monthly_rent');
+            $apartment->available_from = $request->input('available_from');
+            $apartment->available_to = $request->input('available_to');
+            $apartment->owner_id = auth()->id();
+            $apartment->save();
+
+            Role::firstOrCreate(
+                ['user_id' => auth()->id(), 'role' => 'owner']
+            );
+
+            return response()->json([
+                'message' => 'Apartment Created Successfully! User role set to Owner.',
+                'apartment' => $apartment
+            ], 201);
+        });
+    }
+
+
+
+    public function myApartments()
+    {
+        $userId = auth()->id();
+
+        $apartments = Apartment::where('owner_id', $userId)
+            ->select(['id', 'governorate', 'city', 'area', 'image', 'monthly_rent', 'available_from', 'available_to', 'status'])
+            ->get();
+
+        if ($apartments->isEmpty()) {
+            return response()->json([
+                'message' => 'You have no apartments listed.',
+                'apartments' => []
+            ], 200);
         }
-        $apartment = new Apartment();
-
-        $apartment->governorate = $request->input('governorate');
-        $apartment->city = $request->input('city');
-        $apartment->area = $request->input('area');
-        $apartment->image = $ApartmentImagePath ?? null;
-        $apartment->monthly_rent = $request->input('monthly_rent');
-        $apartment->available_from = $request->input('available_from');
-        $apartment->available_to = $request->input('available_to');
-        $apartment->owner_id = auth()->id();
-
-
-
-
-        $apartment->save();
 
         return response()->json([
-            'message' => 'Apartment Created Successfully!',
-            'apartment' => $apartment
-        ], 201);
+            'message' => 'Your apartments fetched successfully!',
+            'apartments' => $apartments
+        ], 200);
     }
 
 
@@ -42,24 +69,17 @@ class ApartmentController extends Controller
     {
         //this function must be make sure that the user can remove his Appartment but it can be restored in his all apartments 
 
-        $apartment = Apartment::find($id);
-        if (!$apartment) {
-            return response()->json([
-                'message' => 'apartment not found!'
-            ], 404);
-        }
+        $apartment = Apartment::findOrFail($id);
+        Gate::authorize('delete', $apartment);
         $apartment->delete();
-        return response()->json(['message' => 'your Apartment deleted successfully!'], 204);
+        return response()->json(['message' => 'your Apartment deleted successfully!'], 200);
     }
-
-
     public function edit(Request $request, string $id)
     {
         //this function must be make sure that the user can edit his AppartmentDetails From the system
-        $apartment = Apartment::find($id);
-        if (!$apartment) {
-            return response()->json(["message" => "Your Apartment not found"], 404);
-        }
+        $apartment = Apartment::findOrFail($id);
+
+        Gate::authorize('update', $apartment);
         $apartment->update($request->all());
         return response()->json([
             'message' => 'your apartment details updated successfully!',
@@ -73,7 +93,7 @@ class ApartmentController extends Controller
         //this function must be make sure that the user can view his appartments details
         //view the important fields like details and price
 
-        $apartments = Apartment::select(['governorate', 'city', 'area', 'image', 'monthly_rent', 'available_from', 'available_to'])->get();
+        $apartments = Apartment::all();
 
         return response()->json([
             'message' => 'Apartments fetched successfully!',
@@ -83,7 +103,7 @@ class ApartmentController extends Controller
     public function show(string $id)
     {
         //this function show only one apartment from apartments in our system
-        $apartment = Apartment::select('governorate', 'city', 'image', 'monthly_rent', 'available_from', 'available_to')->find($id);
+        $apartment = Apartment::find($id);
 
         if (!$apartment) {
             return response()->json(["message" => "Apartment not found!"], 404);
