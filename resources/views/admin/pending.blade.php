@@ -1,6 +1,16 @@
 <x-layout :title="$title">
     {{-- Page heading --}}
-    <h2 class="text-2xl font-bold mb-6">Pending Users</h2>
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold">Pending Users</h2>
+
+        {{-- زر تسجيل خروج --}}
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded shadow">
+                Logout
+            </button>
+        </form>
+    </div>
 
     {{-- Flash messages --}}
     @if(session('success'))

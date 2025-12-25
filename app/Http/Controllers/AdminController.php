@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\WebLoginRequest;
+use App\Models\Apartment;
 use App\Models\Role;
 use App\Models\User;
 use Auth;
@@ -29,7 +30,7 @@ class AdminController extends Controller
                 ->exists();
 
             if ($isAdmin) {
-                return redirect()->route('admin.index');
+                return redirect()->route('admin.dashboard');
             }
 
             Auth::logout();
@@ -42,6 +43,28 @@ class AdminController extends Controller
             'phone' => 'The provided credentials do not match our records.'
         ])->withInput();
     }
+    public function dashboard()
+    {
+        return view('admin.dashboard', ['pageTitle' => 'Admin Dashboard']);
+    }
+    public function allUsers()
+    {
+        $users = User::all();
+        return view('admin.allUsers', ['data' => $users, 'title' => 'All Users']);
+    }
+    public function apartments()
+    {
+        $apartments = Apartment::all();
+
+        return view('admin.apartments', [
+            'data' => $apartments,
+            'title' => 'All Apartments'
+        ]);
+    }
+
+
+
+
 
 
     public function logout()
@@ -49,10 +72,10 @@ class AdminController extends Controller
         Auth::logout();
         return redirect('/');
     }
-    public function index()
+    public function pending()
     {
         $pendingUsers = User::where('status', 'pending')->get();
-        return view('admin.index', ['data' => $pendingUsers, 'title' => 'pending-users']);
+        return view('admin.pending', ['data' => $pendingUsers, 'title' => 'pending-users']);
     }
     public function approve($id)
     {
