@@ -16,7 +16,7 @@ Route::prefix('apartment')->group(function () {
     Route::middleware('auth:api')->group(function () {
         Route::post('create', [ApartmentController::class, 'create']);
         Route::delete('remove/{id}', [ApartmentController::class, 'remove']);
-        Route::put('edit/{id}', [ApartmentController::class, 'edit']);
+        Route::post('edit/{id}', [ApartmentController::class, 'edit']);
         Route::get('showall', [ApartmentController::class, 'index']);
         Route::get('show/{id}', [ApartmentController::class, 'show']);
         Route::get('myApartments', [ApartmentController::class, 'myApartments']);

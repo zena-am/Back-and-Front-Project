@@ -76,16 +76,49 @@ class ApartmentController extends Controller
     }
     public function edit(Request $request, string $id)
     {
-        //this function must be make sure that the user can edit his AppartmentDetails From the system
         $apartment = Apartment::findOrFail($id);
-
         Gate::authorize('update', $apartment);
-        $apartment->update($request->all());
+
+        // تعديل يدوي لكل حقل
+        if ($request->has('governorate')) {
+            $apartment->governorate = $request->input('governorate');
+        }
+        if ($request->has('city')) {
+            $apartment->city = $request->input('city');
+        }
+        if ($request->has('area')) {
+            $apartment->area = $request->input('area');
+        }
+        if ($request->has('monthly_rent')) {
+            $apartment->monthly_rent = $request->input('monthly_rent');
+        }
+        if ($request->has('available_from')) {
+            $apartment->available_from = $request->input('available_from');
+        }
+        if ($request->has('available_to')) {
+            $apartment->available_to = $request->input('available_to');
+        }
+        if ($request->has('status')) {
+            $apartment->status = $request->input('status');
+        }
+
+        // تعديل الصورة إذا انبعت
+        if ($request->hasFile('image')) {
+            $path = $request->file('image')->store('apartments/image', 'public');
+            $apartment->image = $path;
+        }
+
+        $apartment->save();
+        $apartment->refresh();
+
         return response()->json([
-            'message' => 'your apartment details updated successfully!',
+            'message' => 'Your apartment details updated successfully!',
             'apartment' => $apartment
         ], 200);
     }
+
+
+
 
     public function index()
     {

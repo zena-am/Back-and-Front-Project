@@ -19,8 +19,8 @@ class Apartment extends Model
     ];
     protected $guarded = ['id'];
     protected $casts = [
-        'available_from' => 'date',
-        'available_to' => 'date',
+        'available_from' => 'datetime:Y-m-d',
+        'available_to' => 'datetime:Y-m-d',
         'monthly_rent' => 'decimal:2',
     ];
 
