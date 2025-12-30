@@ -83,5 +83,29 @@ class AuthApiController extends Controller
         $user = auth('api')->user();
         return response()->json($user);
     }
+    public function reviews(string $userId)
+    {
+        $user = User::find($userId);
+
+        if (!$user) {
+            return response()->json([
+                'message' => 'User not found'
+            ], 404);
+        }
+
+        $reviews = $user->reviews()->get();
+
+        if ($reviews->isEmpty()) {
+            return response()->json([
+                'message' => 'No reviews found for this user'
+            ], 404);
+        }
+
+        return response()->json([
+            'message' => 'Reviews for user',
+            'reviews' => $reviews
+        ], 200);
+    }
+
 }
 

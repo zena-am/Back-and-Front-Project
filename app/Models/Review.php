@@ -12,7 +12,6 @@ class Review extends Model
         'booking_id',
         'rating',
         'comment',
-        'status',
     ];
 
     protected $guarded = ['id'];

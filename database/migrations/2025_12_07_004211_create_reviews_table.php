@@ -35,10 +35,6 @@ return new class extends Migration {
             // نص التقييم (اختياري)
             $table->text('comment')->nullable();
 
-            // حالة التقييم
-            $table->enum('status', ['pending', 'published', 'rejected'])
-                ->default('published');
-
             $table->timestamps();
             $table->softDeletes(); // للحذف الناعم
         });

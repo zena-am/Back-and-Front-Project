@@ -61,12 +61,6 @@ class AdminController extends Controller
             'title' => 'All Apartments'
         ]);
     }
-
-
-
-
-
-
     public function logout()
     {
         Auth::logout();

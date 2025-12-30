@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Gate;
 
 class ApartmentController extends Controller
 {
-
     public function create(ApartmentRequest $request)
     {
         return DB::transaction(function () use ($request) {
@@ -40,9 +39,6 @@ class ApartmentController extends Controller
             ], 201);
         });
     }
-
-
-
     public function myApartments()
     {
         $userId = auth()->id();
@@ -63,8 +59,6 @@ class ApartmentController extends Controller
             'apartments' => $apartments
         ], 200);
     }
-
-
     public function remove($id)
     {
         //this function must be make sure that the user can remove his Appartment but it can be restored in his all apartments 
@@ -116,10 +110,6 @@ class ApartmentController extends Controller
             'apartment' => $apartment
         ], 200);
     }
-
-
-
-
     public function index()
     {
 
@@ -146,51 +136,27 @@ class ApartmentController extends Controller
             'apartment' => $apartment
         ], 200);
     }
-
-    /* public function filtering(ApartmentRequest $request)
+    public function reviews(string $apartmentId)
     {
-        //this function will give u the Best filter expirence...
+        $apartment = Apartment::find($apartmentId);
 
-        $city = $request->input('city');
-        $governorate = $request->input('governorate');
-        $area = $request->input('area');
-        $minPrice = $request->input('min_price');
-        $maxPrice = $request->input('max_price');
-
-        //where:function witch discover in data what we want..column function($query)its calosure function and the $query هو كائن الاستعلام (Query Builder) اللي نضيف عليه الشروط
-        //use meaning do the query with city... without it we cant use the decleration in the top of function
-        $apartments = Apartment::where(function ($query) use ($city, $governorate, $area, $minPrice, $maxPrice) {
-
-            if ($city) {
-                $query->where('city', 'LIKE', "%$city%");
-            }
-            if ($governorate) {
-                $query->where('governorate', 'LIKE', "%$governorate%");
-            }
-            if ($area) {
-                $query->where('area', 'LIKE', "%$area%");
-            }
-            if ($minPrice) {
-                $query->where('price', '>=', $minPrice);
-            }
-            if ($maxPrice) {
-                $query->where('price', '<=', $maxPrice);
-            }
-            //select function to use only column u want in table..eithout show id / created at ...
-        })->select('city', 'governorate', 'area', 'price')->get();
-        if ($apartments->isEmpty()) {
+        if (!$apartment) {
             return response()->json([
-                'message' => 'There are no apartments available that match your specifecatios ',
-                'data' => []
-
+                'message' => 'Apartment not found'
             ], 404);
         }
+
+        $reviews = $apartment->reviews()->get();
+
+        if ($reviews->isEmpty()) {
+            return response()->json([
+                'message' => 'No reviews found for this apartment'
+            ], 404);
+        }
+
         return response()->json([
-            'message' => 'Apartments found successfully',
-            'data' => $apartments
+            'message' => 'Reviews for apartment',
+            'reviews' => $reviews
         ], 200);
-
-    } */
-
-
+    }
 }
