@@ -17,8 +17,8 @@ class Booking extends Model
     ];
     protected $guarded = ['id'];
     protected $casts = [
-        'start_date' => 'date',
-        'end_date' => 'date',
+        'start_date' => 'datetime:Y-m-d',
+        'end_date' => 'datetime:Y-m-d',
         'total_price' => 'decimal:2',
     ];
 

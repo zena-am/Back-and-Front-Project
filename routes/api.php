@@ -46,6 +46,9 @@ Route::prefix('apartment')->group(function () {
 
     });
 });
+Route::middleware('auth:api')->group(function () {
+    Route::apiResource('bookings', BookingController::class);
+});
 
 /**POST /api/apartment/create   (مع توكن في الـ Header)
 # Body: { governorate, city, area, monthly_rent, available_from, available_to, image }

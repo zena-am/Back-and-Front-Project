@@ -35,8 +35,8 @@ class ApartmentRequest extends FormRequest
             'area' => 'string',
             'image' => 'image|mimes:jpg,jpeg,png|max:2048',
             'monthly_rent' => 'required|string',
-            'available_from' => 'required|date',
-            'available_to' => 'required|date',
+            'available_from' => 'required|date|after_or_equal:today',
+            'available_to' => 'required|date|after:start_date',
         ];
     }
     public function messages()
@@ -47,7 +47,10 @@ class ApartmentRequest extends FormRequest
             'image.image' => 'image must be a valid image file.',
             'monothly_rent' => 'monothly rent is required be helpful ser.',
             'available_from.date' => 'please enter a valid date.',
-            'available_to.date' => 'please enter a valid date.'
+            'available_from.after_or_equal' => 'Start date must be today or later.',
+            'available_to.date' => 'please enter a valid date.',
+            'available_to.after' => 'End date must be after the start date.',
+
         ];
 
 
