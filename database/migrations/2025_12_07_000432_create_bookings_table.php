@@ -17,7 +17,7 @@ return new class extends Migration {
             $table->date('start_date');
             $table->date('end_date');
             $table->decimal('total_price', 10, 2);
-            $table->enum('status', ['pending', 'confirmed', 'cancelled', 'completed'])->default('pending');
+            $table->enum('status', ['pending', 'confirmed', 'cancelled', 'completed', 'rejected'])->default('pending');
             $table->timestamps();
         });
     }

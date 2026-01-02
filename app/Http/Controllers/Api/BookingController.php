@@ -12,9 +12,6 @@ use Illuminate\Support\Facades\Gate;
 
 class BookingController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
         $booking = Booking::all();
@@ -24,9 +21,6 @@ class BookingController extends Controller
         ], 200);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function calculateTotalPrice(Apartment $apartment, $startDate, $endDate)
     {
         // حساب السعر الكلي
@@ -54,7 +48,6 @@ class BookingController extends Controller
         return floor($totalPrice);
 
 
-        // حفظ الحجز
     }
     private function checkAvailability(Apartment $apartment, $startDate, $endDate): bool
     {
@@ -71,7 +64,7 @@ class BookingController extends Controller
     private function updateAvailability(Apartment $apartment, $endDate): void
     {
         // بعد الحجز، نخلي التوفر يبدأ بعد نهاية الحجز
-        $apartment->available_from = Carbon::parse($endDate)->addDay();
+        $apartment->available_from = Carbon::parse($endDate);
         $apartment->save();
     }
 
@@ -113,23 +106,15 @@ class BookingController extends Controller
             $booking->start_date,
             $booking->end_date
         );
-        $this->updateAvailability($apartment, $booking->end_date);
         $booking->save();
 
-        // تغيير حالة الشقة إلى مؤجرة
-        // $apartment->status = 'rented';
-        // $apartment->save();
-
         return response()->json([
-            'message' => 'Booking created successfully',
+            'message' => 'Booking pending successfully',
             'booking' => $booking
         ], 201);
     }
 
 
-    /**
-     * Display the specified resource.
-     */
     public function show(string $id)
     {
         $booking = Booking::find($id);
@@ -143,9 +128,6 @@ class BookingController extends Controller
         ], 200);
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, string $id)
     {
         $booking = Booking::find($id);
@@ -155,7 +137,14 @@ class BookingController extends Controller
                 'message' => 'Booking not found'
             ], 404);
         }
+
         Gate::authorize('update', $booking);
+
+        if ($booking->status !== 'pending') {
+            return response()->json([
+                'message' => 'Only pending bookings can be updated'
+            ], 403);
+        }
 
         if ($request->has('start_date')) {
             $booking->start_date = $request->input('start_date');
@@ -163,19 +152,26 @@ class BookingController extends Controller
         if ($request->has('end_date')) {
             $booking->end_date = $request->input('end_date');
         }
+
         $apartment = Apartment::find($booking->apartment_id);
         if (!$apartment) {
             return response()->json([
                 'message' => 'Not found apartment'
             ], 404);
         }
+
         if (!$this->checkAvailability($apartment, $booking->start_date, $booking->end_date)) {
             return response()->json([
                 'message' => 'Apartment not available in this period'
             ], 422);
         }
-        $booking->total_price = $this->calculateTotalPrice($apartment, $booking->start_date, $booking->end_date);
-        $this->updateAvailability($apartment, $booking->end_date);
+
+        $booking->total_price = $this->calculateTotalPrice(
+            $apartment,
+            $booking->start_date,
+            $booking->end_date
+        );
+
 
         $booking->save();
         $booking->refresh();
@@ -184,12 +180,8 @@ class BookingController extends Controller
             'message' => 'Booking updated successfully',
             'booking' => $booking
         ], 200);
-
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(string $id)
     {
         $booking = Booking::find($id);
@@ -205,44 +197,116 @@ class BookingController extends Controller
         ], 200);
     }
 
-    public function bookingApproval(Request $request, string $id)
+    public function bookingApproval(string $id)
     {
-        // 1. جلب الحجز المطلوب
         $booking = Booking::findOrFail($id);
 
-        // 2. التحقق من أن المستخدم الحالي هو مالك الشقة
-        if ($booking->apartment_id->owner_id !== auth('api')->id()) {
+        if ($booking->apartment->owner_id !== auth('api')->id()) {
             return response()->json([
-                'message' => 'غير مصرح لك بقبول هذا الحجز.'
+                'message' => 'You are not the ownner of this apartment'
             ], 403);
         }
 
-        // 3. التحقق من أن الحالة الحالية "معلق"
         if ($booking->status !== 'pending') {
             return response()->json([
-                'message' => 'لا يمكن قبول هذا الحجز لأنه ليس معلق.'
+                'message' => 'this booking is not pending'
             ], 400);
         }
 
-        // 4. تحديث الحالة إلى "مقبول"
         $booking->status = 'confirmed';
         $booking->save();
 
-        $apartment = Apartment::findOrFail($booking->apartment_id);
+        $apartment = $booking->apartment;
         $apartment->status = 'rented';
+        $this->updateAvailability($apartment, $booking->end_date);
         $apartment->save();
 
         return response()->json([
-            'message' => 'تم قبول الحجز بنجاح.',
+            'message' => 'Your booking accepted successfully',
+            'booking' => $booking
+        ], 200);
+    }
+
+    public function reject(string $id)
+    {
+        $booking = Booking::findOrFail($id);
+
+        if ($booking->apartment->owner_id !== auth('api')->id()) {
+            return response()->json([
+                'message' => 'You are not authorized to reject this booking.'
+            ], 403);
+        }
+
+        if ($booking->status !== 'pending') {
+            return response()->json([
+                'message' => 'Only pending bookings can be rejected.'
+            ], 400);
+        }
+
+        $booking->status = 'rejected';
+        $booking->save();
+
+        return response()->json([
+            'message' => 'Booking rejected successfully.',
+            'booking' => $booking
+        ], 200);
+    }
+
+    public function editApproval(string $id)
+    {
+        $booking = Booking::findOrFail($id);
+
+        if ($booking->apartment->owner_id !== auth('api')->id()) {
+            return response()->json([
+                'message' => 'You are not authorized to approve this edit.'
+            ], 403);
+        }
+
+        if ($booking->status !== 'pending') {
+            return response()->json([
+                'message' => 'Only pending bookings can be approved for edits.'
+            ], 400);
+        }
+
+        $booking->status = 'confirmed';
+        $booking->save();
+
+        $apartment = $booking->apartment;
+        $apartment->status = 'rented';
+        $this->updateAvailability($apartment, $booking->end_date);
+        $apartment->save();
+
+        return response()->json([
+            'message' => 'Booking edit approved successfully.',
+            'booking' => $booking
+        ], 200);
+    }
+    public function rejectEdit(string $id)
+    {
+        $booking = Booking::findOrFail($id);
+
+        if ($booking->apartment->owner_id !== auth('api')->id()) {
+            return response()->json([
+                'message' => 'You are not authorized to reject this edit.'
+            ], 403);
+        }
+
+        if ($booking->status !== 'pending') {
+            return response()->json([
+                'message' => 'Only pending bookings can be rejected.'
+            ], 400);
+        }
+
+        $booking->status = 'rejected';
+        $booking->save();
+
+        return response()->json([
+            'message' => 'Booking edit rejected successfully.',
             'booking' => $booking
         ], 200);
     }
 
 
-    public function editApproval()
-    {
-
-    }
     public function showApartmentBookings($apartmentId)
     {
         $apartment = Apartment::find($apartmentId);
@@ -292,41 +356,29 @@ class BookingController extends Controller
 
     public function cancel(string $id)
     {
-        $booking = Booking::find($id);
-
-        if (!$booking) {
-            return response()->json([
-                'message' => 'Booking not found'
-            ], 404);
-        }
+        $booking = Booking::findOrFail($id);
 
         if ($booking->tenant_id !== auth('api')->id()) {
             return response()->json([
-                'message' => 'You are not allowed to cancel this booking'
+                'message' => 'You are not allowed to cancel this booking.'
             ], 403);
         }
 
-        // منع الإلغاء إذا الحجز منتهي (completed)
-        if ($booking->status === 'completed') {
+        if ($booking->status !== 'pending') {
             return response()->json([
-                'message' => 'Completed bookings cannot be cancelled'
-            ], 422);
+                'message' => 'Only pending bookings can be cancelled by tenant.'
+            ], 400);
         }
 
         $booking->status = 'cancelled';
         $booking->save();
 
-        $apartment = $booking->apartment;
-        if ($apartment) {
-            $apartment->status = 'available';
-            $apartment->save();
-        }
-
         return response()->json([
-            'message' => 'Booking cancelled successfully, apartment is now available',
+            'message' => 'Booking cancelled successfully.',
             'booking' => $booking
         ], 200);
     }
+
 
 
 

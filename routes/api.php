@@ -48,6 +48,13 @@ Route::prefix('apartment')->group(function () {
 });
 Route::middleware('auth:api')->group(function () {
     Route::apiResource('bookings', BookingController::class);
+    Route::post('bookings/{id}/approve', [BookingController::class, 'bookingApproval'])->name('bookings.approve');
+    Route::post('bookings/{id}/reject', [BookingController::class, 'reject'])->name('bookings.reject');
+    Route::post('bookings/{id}/edit-approve', [BookingController::class, 'editApproval'])->name('bookings.edit.approve');
+    Route::post('bookings/{id}/edit-reject', [BookingController::class, 'rejectEdit'])->name('bookings.edit.reject');
+    Route::post('bookings/{id}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');
+    Route::get('bookings/{id}/apartments', [BookingController::class, 'showApartmentBookings'])->name('apartments.bookings');
+    Route::get('user/bookings', [BookingController::class, 'showUserBookings'])->name('user.bookings');
 });
 
 /**POST /api/apartment/create   (مع توكن في الـ Header)
