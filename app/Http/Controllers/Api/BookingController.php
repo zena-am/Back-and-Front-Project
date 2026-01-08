@@ -61,6 +61,18 @@ class BookingController extends Controller
         return $start->gte($apartment->available_from) && $end->lte($apartment->available_to);
     }
 
+    // للتحقق من التوافر عند تعديل حجز قائم
+    private function checkOriginalAvailability(Apartment $apartment, $startDate, $endDate): bool
+    {
+        $start = Carbon::parse($startDate);
+        $end = Carbon::parse($endDate);
+
+        return $apartment->availabilities()
+            ->where('start_date', '<=', $start)
+            ->where('end_date', '>=', $end)
+            ->exists();
+    }
+
     private function updateAvailability(Apartment $apartment, $endDate): void
     {
         // بعد الحجز، نخلي التوفر يبدأ بعد نهاية الحجز
@@ -142,7 +154,13 @@ class BookingController extends Controller
             return response()->json(['message' => 'Only pending or confirmed bookings can be updated'], 403);
         }
 
-        $oldData = $booking->replicate(); // نسخة من القيم القديمة
+        // حفظ نسخة من القيم القديمة في عمود JSON
+        $booking->old_data = json_encode([
+            'start_date' => $booking->start_date,
+            'end_date' => $booking->end_date,
+            'total_price' => $booking->total_price,
+            'status' => $booking->status,
+        ]);
 
         if ($request->has('start_date')) {
             $booking->start_date = $request->input('start_date');
@@ -156,7 +174,7 @@ class BookingController extends Controller
             return response()->json(['message' => 'Apartment not found'], 404);
         }
 
-        if (!$this->checkAvailability($apartment, $booking->start_date, $booking->end_date)) {
+        if (!$this->checkOriginalAvailability($apartment, $booking->start_date, $booking->end_date)) {
             return response()->json(['message' => 'Apartment not available in this period'], 422);
         }
 
@@ -167,8 +185,9 @@ class BookingController extends Controller
         return response()->json([
             'message' => 'Booking edit request submitted, waiting for approval',
             'booking' => $booking,
-            'old_booking' => $oldData
+            'old_data' => json_decode($booking->old_data, true) // أو احذفها إذا مو محتاجها
         ], 200);
+
     }
 
 
@@ -206,14 +225,13 @@ class BookingController extends Controller
             if (!$this->checkAvailability($booking->apartment, $start, $end)) {
                 return response()->json([
                     'message' => 'this apartment has not Availabil in this time'
-                ], 200);
+                ], 422);
             }
 
             $booking->status = 'confirmed';
             $booking->save();
 
             $apartment = $booking->apartment;
-            // $apartment->status = 'rented';
             $this->updateAvailability($apartment, $booking->end_date);
             $apartment->save();
 
@@ -270,14 +288,15 @@ class BookingController extends Controller
         }
 
         // تحقق من التوافر ضمن الفترة الجديدة
-        if (!$this->checkAvailability($booking->apartment, $start, $end)) {
+        if (!$this->checkOriginalAvailability($booking->apartment, $start, $end)) {
             return response()->json([
                 'message' => 'This apartment is not available in this time'
-            ], 200);
+            ], 422);
         }
 
-        // حساب الفرق بين السعر القديم والجديد
-        $oldPrice = $booking->getOriginal('total_price');
+        // حساب الفرق بين السعر القديم والجديد من old_data
+        $oldData = json_decode($booking->old_data, true);
+        $oldPrice = $oldData['total_price'] ?? 0;
         $newPrice = $booking->total_price;
         $difference = $newPrice - $oldPrice;
 
@@ -309,6 +328,7 @@ class BookingController extends Controller
 
 
 
+
     public function rejectEdit(string $id)
     {
         $booking = Booking::findOrFail($id);
@@ -321,12 +341,15 @@ class BookingController extends Controller
             return response()->json(['message' => 'This booking is not pending edit.'], 400);
         }
 
-        // إذا كان الحجز confirmed → نرجع للقيم القديمة
-        if ($booking->getOriginal('status') === 'confirmed') {
-            $booking->fill($booking->getOriginal()); // رجع القيم القديمة
-            $booking->status = 'confirmed';
+        // إذا كان الحجز confirmed → نرجع للقيم القديمة من JSON
+        if ($booking->old_data) {
+            $oldData = json_decode($booking->old_data, true);
+            $booking->start_date = $oldData['start_date'];
+            $booking->end_date = $oldData['end_date'];
+            $booking->total_price = $oldData['total_price'];
+            $booking->status = $oldData['status'] ?? 'confirmed';
         } else {
-            // إذا كان الحجز pending → يصير مرفوض
+            // إذا ما في نسخة قديمة → نخلي الحجز مرفوض
             $booking->status = 'rejected';
         }
 
@@ -337,6 +360,7 @@ class BookingController extends Controller
             'booking' => $booking
         ], 200);
     }
+
 
 
 
@@ -411,8 +435,5 @@ class BookingController extends Controller
             'booking' => $booking
         ], 200);
     }
-
-
-
 
 }

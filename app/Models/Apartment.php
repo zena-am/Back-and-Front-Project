@@ -19,8 +19,8 @@ class Apartment extends Model
     ];
     protected $guarded = ['id'];
     protected $casts = [
-        'available_from' => 'datetime:Y-m-d',
-        'available_to' => 'datetime:Y-m-d',
+        'available_from' => 'date:Y-m-d',
+        'available_to' => 'date:Y-m-d',
         'monthly_rent' => 'decimal:2',
     ];
 
@@ -33,4 +33,14 @@ class Apartment extends Model
     {
         return $this->hasMany(Review::class, 'apartment_id');
     }
+    public function availabilities()
+    {
+        return $this->hasMany(ApartmentAvailability::class);
+    }
+    public function bookings()
+    {
+        return $this->hasMany(Booking::class, 'apartment_id');
+    }
+
+
 }

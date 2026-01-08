@@ -17,10 +17,14 @@ class Booking extends Model
     ];
     protected $guarded = ['id'];
     protected $casts = [
-        'start_date' => 'datetime:Y-m-d',
-        'end_date' => 'datetime:Y-m-d',
+        'start_date' => 'date:Y-m-d',
+        'end_date' => 'date:Y-m-d',
         'total_price' => 'decimal:2',
+        'old_data' => 'array',
+
     ];
+
+
 
 
     public function apartment()
