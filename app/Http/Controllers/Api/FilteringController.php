@@ -11,7 +11,6 @@ class FilteringController extends Controller
 {
     public function filtering(FilteringRequest $request)
     {
-        //this function will give u the Best filter expirence...
 
         $city = $request->input('city');
         $governorate = $request->input('governorate');
@@ -19,8 +18,7 @@ class FilteringController extends Controller
         $minPrice = $request->input('min_price');
         $maxPrice = $request->input('max_price');
 
-        //where:function witch discover in data what we want..column function($query)its calosure function and the $query هو كائن الاستعلام (Query Builder) اللي نضيف عليه الشروط
-        //use meaning do the query with city... without it we cant use the decleration in the top of function
+
         $apartments = Apartment::where(function ($query) use ($city, $governorate, $area, $minPrice, $maxPrice) {
 
             if ($city) {
@@ -38,8 +36,9 @@ class FilteringController extends Controller
             if ($maxPrice) {
                 $query->where('monthly_rent', '<=', $maxPrice);
             }
-            //select function to use only column u want in table..without show id / created at ...
         })->select('city', 'governorate', 'area', 'monthly_rent')->get();
+
+
         if ($apartments->isEmpty()) {
             return response()->json([
                 'message' => 'There are no apartments available that match your specifecatios ',

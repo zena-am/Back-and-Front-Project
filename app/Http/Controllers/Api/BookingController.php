@@ -150,23 +150,26 @@ class BookingController extends Controller
 
         Gate::authorize('update', $booking);
 
-        if (!in_array($booking->status, ['pending', 'confirmed'])) {
-            return response()->json(['message' => 'Only pending or confirmed bookings can be updated'], 403);
+        if (!in_array($booking->status, ['pending', 'confirmed', 'pending_edit'])) {
+            return response()->json(['message' => 'Only pending, confirmed or pending_edit bookings can be updated'], 403);
         }
 
-        // حفظ نسخة من القيم القديمة في عمود JSON
-        $booking->old_data = json_encode([
-            'start_date' => $booking->start_date,
-            'end_date' => $booking->end_date,
-            'total_price' => $booking->total_price,
-            'status' => $booking->status,
-        ]);
+        // خزّن النسخة القديمة مرة واحدة فقط إذا الحجز مو أصلاً تحت تعديل
+        if ($booking->status !== 'pending_edit') {
+            $booking->old_data = json_encode([
+                'start_date' => $booking->start_date,
+                'end_date' => $booking->end_date,
+                'total_price' => $booking->total_price,
+                'status' => $booking->status,
+            ]);
+        }
 
+        // عدّل التواريخ إذا انبعت بالطلب
         if ($request->has('start_date')) {
-            $booking->start_date = $request->input('start_date');
+            $booking->start_date = Carbon::parse($request->input('start_date'))->toDateString();
         }
         if ($request->has('end_date')) {
-            $booking->end_date = $request->input('end_date');
+            $booking->end_date = Carbon::parse($request->input('end_date'))->toDateString();
         }
 
         $apartment = Apartment::find($booking->apartment_id);
@@ -174,21 +177,25 @@ class BookingController extends Controller
             return response()->json(['message' => 'Apartment not found'], 404);
         }
 
+        // تحقق من التوافر ضمن الفترات الأصلية
         if (!$this->checkOriginalAvailability($apartment, $booking->start_date, $booking->end_date)) {
             return response()->json(['message' => 'Apartment not available in this period'], 422);
         }
 
+        // حساب السعر الجديد
         $booking->total_price = $this->calculateTotalPrice($apartment, $booking->start_date, $booking->end_date);
+
+        // أي تعديل جديد لازم يروح لحالة pending_edit
         $booking->status = 'pending_edit';
         $booking->save();
 
         return response()->json([
             'message' => 'Booking edit request submitted, waiting for approval',
             'booking' => $booking,
-            'old_data' => json_decode($booking->old_data, true) // أو احذفها إذا مو محتاجها
+            'old_data' => json_decode($booking->old_data, true)
         ], 200);
-
     }
+
 
 
     public function destroy(string $id)
@@ -401,7 +408,8 @@ class BookingController extends Controller
             ], 401);
         }
 
-        $bookings = Booking::where('tenant_id', $userId)
+        $bookings = Booking::with(['apartment', 'tenant'])
+            ->where('tenant_id', $userId)
             ->orderBy('start_date', 'asc')
             ->get();
 
@@ -410,7 +418,43 @@ class BookingController extends Controller
             'bookings' => $bookings
         ], 200);
     }
+    public function allOwnerBookings()
+    {
+        try {
+            $userId = auth('api')->id();
 
+
+            $bookings = Booking::with([
+                'tenant:id,first_name,last_name,phone,profile_image',
+                'apartment:id,owner_id,governorate,monthly_rent,area,city,image'
+
+            ])
+                ->whereHas('apartment', function ($query) use ($userId) {
+                    $query->where('owner_id', $userId);
+                })
+                ->orderBy('created_at', 'desc')
+                ->get();
+
+            $bookings->map(function ($booking) {
+                $now = now();
+                $booking->is_active_now = ($booking->status === 'confirmed' &&
+                    $booking->start_date <= $now &&
+                    $booking->end_date >= $now);
+                return $booking;
+            });
+            return response()->json([
+                'status' => true,
+                'bookings' => $bookings
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => false,
+
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
     public function cancel(string $id)
     {
         $booking = Booking::findOrFail($id);
@@ -421,19 +465,74 @@ class BookingController extends Controller
             ], 403);
         }
 
-        if ($booking->status !== 'pending') {
+        // إذا الحجز بحالة pending → كنسلة عادية
+        if ($booking->status === 'pending') {
+            $booking->status = 'cancelled';
+            $booking->save();
+
             return response()->json([
-                'message' => 'Only pending bookings can be cancelled by tenant.'
-            ], 400);
+                'message' => 'Booking cancelled successfully.',
+                'booking' => $booking
+            ], 200);
         }
 
-        $booking->status = 'cancelled';
-        $booking->save();
+        if ($booking->status === 'pending_edit') {
+            if ($booking->old_data) {
+                $oldData = json_decode($booking->old_data, true);
+
+                $booking->start_date = $oldData['start_date'];
+                $booking->end_date = $oldData['end_date'];
+                $booking->total_price = $oldData['total_price'];
+                $booking->status = $oldData['status'] ?? 'confirmed';
+
+            } else {
+                $booking->status = 'cancelled';
+            }
+
+            $booking->save();
+
+            return response()->json([
+                'message' => 'Booking edit cancelled, reverted to original data.',
+                'booking' => $booking
+            ], 200);
+        }
 
         return response()->json([
-            'message' => 'Booking cancelled successfully.',
-            'booking' => $booking
-        ], 200);
+            'message' => 'Only pending or pending_edit bookings can be cancelled by tenant.'
+        ], 400);
+    }
+
+
+
+
+
+    public function getPricePreview(Request $request)
+    {
+        $request->validate([
+            'apartment_id' => 'required|exists:apartments,id',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after:start_date',
+        ]);
+
+        $apartment = Apartment::findOrFail($request->apartment_id);
+
+        if (!$this->checkAvailability($apartment, $request->start_date, $request->end_date)) {
+            return response()->json([
+                'status' => 'unavailable',
+                'message' => 'Apartment is not available for these dates'
+            ], 422);
+        }
+        $totalPrice = $this->calculateTotalPrice(
+            $apartment,
+            $request->start_date,
+            $request->end_date
+        );
+
+        return response()->json([
+            'status' => 'available',
+            'total_price' => $totalPrice,
+            'currency' => '$'
+        ]);
     }
 
 }

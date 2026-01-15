@@ -40,7 +40,6 @@ class AuthApiController extends Controller
         ], 201);
 
     }
-    // login => phone && password
     public function login(LoginRequest $request)
     {
         $user = User::where('phone', $request->phone)->first();
@@ -59,16 +58,15 @@ class AuthApiController extends Controller
         }
         return response()->json([
             'access_token' => $token,
-            'expires_in' => auth('api')->factory()->getTTL() * 60
+            'expires_in' => auth('api')->factory()->getTTL() * 60,
+             'user' => $user
         ]);
     }
-    // logOut
     public function logout()
     {
         auth('api')->logout();
         return response()->json(['message' => "logged out successfully!"]);
     }
-    // refresh token
     public function refresh()
     {
         $refreshToken = auth('api')->refresh();
@@ -77,7 +75,6 @@ class AuthApiController extends Controller
             'expires_in' => auth()->guard('api')->factory()->getTTl() * 60
         ]);
     }
-    // return this user (me)
     public function me()
     {
         $user = auth('api')->user();

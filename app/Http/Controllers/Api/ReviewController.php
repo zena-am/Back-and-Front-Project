@@ -10,43 +10,37 @@ use Illuminate\Support\Facades\Gate;
 
 class ReviewController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
+   
     public function index()
     {
-        $data = Review::all();
+        $data = Review::with('tenant:id,first_name,last_name,profile_image')->latest()->get();
         return response()->json([
             'message' => 'All reviews',
             'reviews' => $data,
         ], 200);
         ;
     }
-    /**
-     * Store a newly created resource in storage.
-     */
+   
     public function store(ReviewRequest $request)
     {
         $review = new Review();
-        $review->apartment_id = $request->input('apartment_id'); // من الـ Frontend
-        $review->tenant_id = auth('api')->id();                    // من الـ Auth
-        $review->booking_id = $request->input('booking_id');   // من الـ Frontend
+        $review->apartment_id = $request->input('apartment_id'); 
+        $review->tenant_id = auth('api')->id();             
+        $review->booking_id = $request->input('booking_id');   
         $review->rating = $request->input('rating');
         $review->comment = $request->input('comment') ?? null;
         // $review->status = 'published';
-        $review->save(); // حفظ التقييم
+        $review->save(); 
 
         return response()->json([
             'message' => 'Review created successfully',
-            'review' => $review
+            'review' => $review->load('tenant')
         ], 201);
     }
-    /**
-     * Display the specified resource.
-     */
+    
     public function show(string $id)
     {
-        $review = Review::find($id);
+        $review = Review::with('tenant')->find($id);
         if (!$review) {
             return response()->json([
                 'message' => 'Review not found for this booking'
@@ -63,7 +57,6 @@ class ReviewController extends Controller
     public function update(Request $request, string $id)
     {
 
-        // جلب التقييم حسب الـ id
         $review = Review::find($id);
 
         if (!$review) {
@@ -72,14 +65,14 @@ class ReviewController extends Controller
             ], 404);
         }
         Gate::authorize('update', $review);
-        // تحديث الحقول المسموح تعديلها فقط
         if ($request->has('rating')) {
             $review->rating = $request->input('rating');
         }
         if ($request->has('comment')) {
             $review->comment = $request->input('comment');
         }
-        $review->save(); // حفظ التعديلات
+        $review->save(); 
+        $review->load('tenant:id,first_name,last_name,profile_image');
         $review->refresh();
 
         return response()->json([
@@ -87,9 +80,8 @@ class ReviewController extends Controller
             'review' => $review
         ], 200);
     }
-    /**
-     * Remove the specified resource from storage.
-     */
+
+
     public function destroy(string $id)
     {
         $review = Review::find($id);

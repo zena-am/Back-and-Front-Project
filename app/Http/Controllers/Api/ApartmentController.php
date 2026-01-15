@@ -21,7 +21,6 @@ class ApartmentController extends Controller
                 $ApartmentImagePath = $request->file('image')->store('apartments/image', 'public');
             }
 
-            // إنشاء الشقة
             $apartment = new Apartment();
             $apartment->governorate = $request->input('governorate');
             $apartment->city = $request->input('city');
@@ -33,12 +32,10 @@ class ApartmentController extends Controller
             $apartment->owner_id = auth()->id();
             $apartment->save();
 
-            // إضافة الدور (owner) للمستخدم
             Role::firstOrCreate(
                 ['user_id' => auth()->id(), 'role' => 'owner']
             );
-
-            // تخزين الفترة الأصلية في جدول الفترات
+            $apartment->load('owner');
             ApartmentAvailability::create([
                 'apartment_id' => $apartment->id,
                 'start_date' => $apartment->available_from,
@@ -53,7 +50,6 @@ class ApartmentController extends Controller
     }
     private function checkBookingsConflict(Apartment $apartment, string $newStart, string $newEnd): bool
     {
-        // إذا ما في حجوزات معلّقة أو مؤكدة → ما في تعارض
         if (!$apartment->bookings()->whereIn('status', ['pending', 'confirmed'])->exists()) {
             return false;
         }
@@ -90,7 +86,6 @@ class ApartmentController extends Controller
     }
     public function remove($id)
     {
-        //this function must be make sure that the user can remove his Appartment but it can be restored in his all apartments 
 
         $apartment = Apartment::findOrFail($id);
         Gate::authorize('delete', $apartment);
@@ -104,7 +99,6 @@ class ApartmentController extends Controller
         $apartment = Apartment::findOrFail($id);
         Gate::authorize('update', $apartment);
 
-        // إذا المالك حاول يعدل تاريخ البداية أو النهاية
         if ($request->filled('available_from') || $request->filled('available_to')) {
             $newStartRaw = $request->input('available_from', $apartment->available_from);
             $newEndRaw = $request->input('available_to', $apartment->available_to);
@@ -122,20 +116,17 @@ class ApartmentController extends Controller
                 $newStartStr = $newStart->toDateString();
                 $newEndStr = $newEnd->toDateString();
 
-                // تحقق من وجود أي حجز قائم يتداخل مع الفترة الجديدة
                 if ($this->checkBookingsConflict($apartment, $newStartStr, $newEndStr)) {
                     return response()->json([
                         'message' => 'Cannot update availability: conflicts with existing booking.'
                     ], 422);
                 }
 
-                // إذا ما في تعارض → نحدث القيم
                 $apartment->available_from = $newStartStr;
                 $apartment->available_to = $newEndStr;
             }
         }
 
-        // تعديل باقي الحقول
         if ($request->filled('governorate')) {
             $apartment->governorate = $request->input('governorate');
         }
@@ -152,7 +143,6 @@ class ApartmentController extends Controller
             $apartment->status = $request->input('status');
         }
 
-        // تعديل الصورة إذا انبعت
         if ($request->hasFile('image') && $request->file('image')->isValid()) {
             $path = $request->file('image')->store('apartments/image', 'public');
             $apartment->image = $path;
@@ -174,8 +164,6 @@ class ApartmentController extends Controller
     public function index()
     {
 
-        //this function must be make sure that the user can view his appartments details
-        //view the important fields like details and price
 
         $apartments = Apartment::all();
 
@@ -184,28 +172,24 @@ class ApartmentController extends Controller
             'apartments' => $apartments
         ], 200);
     }
-    public function show(string $id)
-    {
-        //this function show only one apartment from apartments in our system
-        $apartment = Apartment::find($id);
+  public function show(string $id)
+{
+  
+   $apartment = Apartment::with([
+        'owner',
+        'reviews.tenant','bookings.tenant',
+        'bookings' => function($query) {  $query->orderBy('start_date', 'desc');  }
+    ])->find($id);
 
-        if (!$apartment) {
-            return response()->json(["message" => "Apartment not found!"], 404);
-        }
-
-        $reviews = $apartment->reviews()->get();
-
-        if ($reviews->isEmpty()) {
-            return response()->json([
-                'message' => 'No reviews found for this apartment'
-            ], 404);
-        }
-
-        return response()->json([
-            'apartment' => $apartment,
-            'reviews' => $reviews
-        ], 200);
+    if (!$apartment) {
+        return response()->json(["message" => "Apartment not found!"], 404);
     }
+
+
+    return response()->json([
+        'apartment' => $apartment
+    ], 200);
+}
     public function reviews(string $apartmentId)
     {
         $apartment = Apartment::find($apartmentId);
@@ -215,18 +199,22 @@ class ApartmentController extends Controller
                 'message' => 'Apartment not found'
             ], 404);
         }
+$reviews = \App\Models\Review::where('apartment_id', $apartmentId)
+        ->with('tenant:id,first_name,last_name,profile_image')
+        ->latest()
+        ->get();
 
-        $reviews = $apartment->reviews()->get();
 
-        if ($reviews->isEmpty()) {
-            return response()->json([
-                'message' => 'No reviews found for this apartment'
-            ], 404);
-        }
 
-        return response()->json([
-            'message' => 'Reviews for apartment',
-            'reviews' => $reviews
-        ], 200);
+    return response()->json([
+        'message' => 'Reviews for apartment',
+        'reviews' => $reviews
+    ], 200);
     }
+
+
+
+
+
+    
 }

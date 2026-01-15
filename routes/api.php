@@ -43,6 +43,7 @@ Route::prefix('apartment')->group(function () {
         Route::get('myApartments', [ApartmentController::class, 'myApartments']);
         Route::post('filter', [FilteringController::class, 'filtering']);
         Route::get('reviews/{id}', [ApartmentController::class, 'reviews']);
+        
 
     });
 });
@@ -55,6 +56,9 @@ Route::middleware('auth:api')->group(function () {
     Route::post('bookings/{id}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');
     Route::get('bookings/{id}/apartments', [BookingController::class, 'showApartmentBookings'])->name('apartments.bookings');
     Route::get('user/bookings', [BookingController::class, 'showUserBookings'])->name('user.bookings');
+    Route::get('bookings/owner/all-bookings', [BookingController::class, 'allOwnerBookings']);
+    Route::post('/bookings/price-preview', [BookingController::class, 'getPricePreview']);
+
 });
 
 /**POST /api/apartment/create   (مع توكن في الـ Header)
